@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Système de Gestion de Bibliothèque</title>
+    <link rel="stylesheet" href="style.css">
+    
+</head>
+<body>
+    <!--<script src="script.js"></script>-->
+    <div class="container">
+        <h1> Système de Gestion de Bibliothèque</h1>
+        
+        <div class="sections">
+        
+            <section id="livres">
+                <h2> Gestion des Livres</h2>
+                <form id="form-livre">
+                    <div class="form-group">
+                        <label for="titre">Titre du livre :</label>
+                        <input type="text" id="titre" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="auteur">Auteur :</label>
+                        <input type="text" id="auteur" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="quantite">Quantité :</label>
+                        <input type="number" id="quantite" min="1" required>
+                    </div>
+                    <button type="submit">Ajouter le livre</button>
+                </form>
+                <div id="message-livre"></div>
+                <div class="stats">
+                    <span>Total livres: <strong id="total-livres">0</strong></span>
+                    <span>Exemplaires: <strong id="total-exemplaires">0</strong></span>
+                </div>
+                <div id="liste-livres" class="liste"></div>
+            </section>
+
+    
+            <section id="utilisateurs">
+                <h2> Gestion des Utilisateurs</h2>
+                <form id="form-utilisateur">
+                    <div class="form-group">
+                        <label for="nom">Nom :</label>
+                        <input type="text" id="nom" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="prenom">Prénom :</label>
+                        <input type="text" id="prenom" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email :</label>
+                        <input type="email" id="email" required>
+                    </div>
+                    <button type="submit">Ajouter l'utilisateur</button>
+                </form>
+                <div id="message-utilisateur"></div>
+                <div class="stats">
+                    <span>Total utilisateurs: <strong id="total-utilisateurs">0</strong></span>
+                </div>
+                <div id="liste-utilisateurs" class="liste"></div>
+            </section>
+
+          
+            <section id="emprunts">
+                <h2> Gestion des Emprunts</h2>
+                <form id="form-emprunt">
+                    <div class="form-group">
+                        <label for="select-utilisateur">Utilisateur :</label>
+                        <select id="select-utilisateur" required>
+                            <option value="">Sélectionner un utilisateur</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="select-livre">Livre :</label>
+                        <select id="select-livre" required>
+                            <option value="">Sélectionner un livre</option>
+                        </select>
+                    </div>
+                    <button type="submit">Emprunter le livre</button>
+                </form>
+                <div id="message-emprunt"></div>
+                <div class="stats">
+                    <span>Emprunts actifs: <strong id="total-emprunts">0</strong></span>
+                </div>
+                <div id="liste-emprunts" class="liste"></div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        
+        let livres = [];
+        let utilisateurs = [];
+        let emprunts = [];
+        let prochainIdLivre = 1;
+        let prochainIdUtilisateur = 1;
+        let prochainIdEmprunt = 1;
+
+        
+        function obtenirLivreParId(id) {
+            return livres.find(livre => livre.id === parseInt(id));
+        }
+
+        function obtenirUtilisateurParId(id) {
+            return utilisateurs.find(utilisateur => utilisateur.id === parseInt(id));
+        }
+
+        function verifierEmpruntExistant(utilisateurId, livreId) {
+            return emprunts.some(emprunt => 
+                emprunt.utilisateurId === parseInt(utilisateurId) && 
+                emprunt.livreId === parseInt(livreId) && 
+                emprunt.statut === "actif"
+            );
+        }
+
+        function afficherMessage(elementId, message, type) {
+            const messageDiv = document.getElementById(elementId);
+            messageDiv.innerHTML = `<div class="message ${type}">${message}</div>`;
+            setTimeout(() => {
+                messageDiv.innerHTML = '';
+            }, 3000);
+        }
+
+        function mettreAJourStats() {
+            document.getElementById('total-livres').textContent = livres.length;
+            document.getElementById('total-exemplaires').textContent = livres.reduce((total, livre) => total + livre.quantiteTotal, 0);
+            document.getElementById('total-utilisateurs').textContent = utilisateurs.length;
+            document.getElementById('total-emprunts').textContent = emprunts.filter(emprunt => emprunt.statut === "actif").length;
+        }
+
+    
+        function ajouterLivre(titre, auteur, quantite) {
+            const livre = {
+                id: prochainIdLivre++,
+                titre: titre,
+                auteur: auteur,
+                quantiteTotal: parseInt(quantite),
+                quantiteDisponible: parseInt(quantite)
+            };
+            
+            livres.push(livre);
+            afficherLivres();
+            mettreAJourSelects();
+            mettreAJourStats();
+            afficherMessage('message-livre', 'Livre ajouté avec succès !', 'success');
+        }
+
+        function afficherLivres() {
+            const listeLivres = document.getElementById('liste-livres');
+            
+            if (livres.length === 0) {
+                listeLivres.innerHTML = '<p style="text-align: center; color: #999;">Aucun livre dans la bibliothèque</p>';
+                return;
+            }
+
+            listeLivres.innerHTML = livres.map(livre => `
+                <div class="item">
+                    <h4>${livre.titre}</h4>
+                    <p><strong>Auteur:</strong> ${livre.auteur}</p>
+                    <p><strong>Quantité:</strong> ${livre.quantiteDisponible}/${livre.quantiteTotal} 
+                        <span class="badge disponible">Disponible: ${livre.quantiteDisponible}</span>
+                    </p>
+                    <button class="danger" onclick="supprimerLivre(${livre.id})">Supprimer</button>
+                </div>
+            `).join('');
+        }
+
+        function supprimerLivre(id) {
+        
+            const empruntsActifs = emprunts.filter(emprunt => emprunt.livreId === id && emprunt.statut === "actif");
+            
+            if (empruntsActifs.length > 0) {
+                afficherMessage('message-livre', 'Impossible de supprimer ce livre : il est actuellement emprunté.', 'error');
+                return;
+            }
+
+            livres = livres.filter(livre => livre.id !== id);
+            afficherLivres();
+            mettreAJourSelects();
+            mettreAJourStats();
+            afficherMessage('message-livre', 'Livre supprimé avec succès !', 'success');
+        }
+
+        
+        function ajouterUtilisateur(nom, prenom, email) {
+            
+            const emailExiste = utilisateurs.some(user => user.email.toLowerCase() === email.toLowerCase());
+            if (emailExiste) {
+                afficherMessage('message-utilisateur', 'Un utilisateur avec cet email existe déjà.', 'error');
+                return;
+            }
+
+            const utilisateur = {
+                id: prochainIdUtilisateur++,
+                nom: nom,
+                prenom: prenom,
+                email: email
+            };
+            
+            utilisateurs.push(utilisateur);
+            afficherUtilisateurs();
+            mettreAJourSelects();
+            mettreAJourStats();
+            afficherMessage('message-utilisateur', 'Utilisateur ajouté avec succès !', 'success');
+        }
+
+        function afficherUtilisateurs() {
+            const listeUtilisateurs = document.getElementById('liste-utilisateurs');
+            
+            if (utilisateurs.length === 0) {
+                listeUtilisateurs.innerHTML = '<p style="text-align: center; color: #999;">Aucun utilisateur enregistré</p>';
+                return;
+            }
+
+            listeUtilisateurs.innerHTML = utilisateurs.map(utilisateur => `
+                <div class="item">
+                    <h4>${utilisateur.prenom} ${utilisateur.nom}</h4>
+                    <p><strong>Email:</strong> ${utilisateur.email}</p>
+                    <button class="danger" onclick="supprimerUtilisateur(${utilisateur.id})">Supprimer</button>
+                </div>
+            `).join('');
+        }
+
+        function supprimerUtilisateur(id) {
+            
+            const empruntsActifs = emprunts.filter(emprunt => emprunt.utilisateurId === id && emprunt.statut === "actif");
+            
+            if (empruntsActifs.length > 0) {
+                afficherMessage('message-utilisateur', 'Impossible de supprimer cet utilisateur : il a des emprunts en cours.', 'error');
+                return;
+            }
+
+            utilisateurs = utilisateurs.filter(utilisateur => utilisateur.id !== id);
+            afficherUtilisateurs();
+            mettreAJourSelects();
+            mettreAJourStats();
+            afficherMessage('message-utilisateur', 'Utilisateur supprimé avec succès !', 'success');
+        }
+
+        
+        function emprunterLivre(utilisateurId, livreId) {
+            const livre = obtenirLivreParId(livreId);
+            const utilisateur = obtenirUtilisateurParId(utilisateurId);
+
+            
+            if (!livre || !utilisateur) {
+                afficherMessage('message-emprunt', 'Livre ou utilisateur introuvable.', 'error');
+                return;
+            }
+
+            if (livre.quantiteDisponible <= 0) {
+                afficherMessage('message-emprunt', 'Ce livre n\'est plus disponible.', 'error');
+                return;
+            }
+
+            if (verifierEmpruntExistant(utilisateurId, livreId)) {
+                afficherMessage('message-emprunt', 'Cet utilisateur a déjà emprunté ce livre.', 'error');
+                return;
+            }
+
+    
+            const emprunt = {
+                id: prochainIdEmprunt++,
+                utilisateurId: parseInt(utilisateurId),
+                livreId: parseInt(livreId),
+                dateEmprunt: new Date().toLocaleDateString('fr-FR'),
+                statut: "actif"
+            };
+
+            emprunts.push(emprunt);
+            livre.quantiteDisponible--;
+
+            afficherEmprunts();
+            afficherLivres();
+            mettreAJourSelects();
+            mettreAJourStats();
+            afficherMessage('message-emprunt', 'Livre emprunté avec succès !', 'success');
+        }
+
+        function retournerLivre(empruntId) {
+            const emprunt = emprunts.find(e => e.id === empruntId);
+            if (!emprunt) return;
+
+            const livre = obtenirLivreParId(emprunt.livreId);
+            if (livre) {
+                livre.quantiteDisponible++;
+            }
+
+            emprunt.statut = "retourné";
+            emprunt.dateRetour = new Date().toLocaleDateString('fr-FR');
+
+            afficherEmprunts();
+            afficherLivres();
+            mettreAJourSelects();
+            mettreAJourStats();
+            afficherMessage('message-emprunt', 'Livre retourné avec succès !', 'success');
+        }
+
+        function afficherEmprunts() {
+            const listeEmprunts = document.getElementById('liste-emprunts');
+            const empruntsActifs = emprunts.filter(emprunt => emprunt.statut === "actif");
+            
+            if (empruntsActifs.length === 0) {
+                listeEmprunts.innerHTML = '<p style="text-align: center; color: #999;">Aucun emprunt en cours</p>';
+                return;
+            }
+
+            listeEmprunts.innerHTML = empruntsActifs.map(emprunt => {
+                const livre = obtenirLivreParId(emprunt.livreId);
+                const utilisateur = obtenirUtilisateurParId(emprunt.utilisateurId);
+                
+                return `
+                    <div class="item">
+                        <h4>${livre ? livre.titre : 'Livre supprimé'}</h4>
+                        <p><strong>Emprunté par:</strong> ${utilisateur ? `${utilisateur.prenom} ${utilisateur.nom}` : 'Utilisateur supprimé'}</p>
+                        <p><strong>Date d'emprunt:</strong> ${emprunt.dateEmprunt}</p>
+                        <span class="badge actif">Actif</span>
+                        <button class="success" onclick="retournerLivre(${emprunt.id})">Retourner</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        
+        function mettreAJourSelects() {
+            const selectUtilisateur = document.getElementById('select-utilisateur');
+            const selectLivre = document.getElementById('select-livre');
+
+            
+            selectUtilisateur.innerHTML = '<option value="">Sélectionner un utilisateur</option>';
+            selectLivre.innerHTML = '<option value="">Sélectionner un livre</option>';
+
+            
+            utilisateurs.forEach(utilisateur => {
+                selectUtilisateur.innerHTML += `
+                    <option value="${utilisateur.id}">${utilisateur.prenom} ${utilisateur.nom}</option>
+                `;
+            });
+
+            
+            livres.filter(livre => livre.quantiteDisponible > 0).forEach(livre => {
+                selectLivre.innerHTML += `
+                    <option value="${livre.id}">${livre.titre} (${livre.quantiteDisponible} dispo)</option>
+                `;
+            });
+        }
+
+       
+        document.getElementById('form-livre').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const titre = document.getElementById('titre').value;
+            const auteur = document.getElementById('auteur').value;
+            const quantite = document.getElementById('quantite').value;
+            
+            ajouterLivre(titre, auteur, quantite);
+            this.reset();
+        });
+
+        document.getElementById('form-utilisateur').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nom = document.getElementById('nom').value;
+            const prenom = document.getElementById('prenom').value;
+            const email = document.getElementById('email').value;
+            
+            ajouterUtilisateur(nom, prenom, email);
+            this.reset();
+        });
+
+        document.getElementById('form-emprunt').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const utilisateurId = document.getElementById('select-utilisateur').value;
+            const livreId = document.getElementById('select-livre').value;
+            
+            if (!utilisateurId || !livreId) {
+                afficherMessage('message-emprunt', 'Veuillez sélectionner un utilisateur et un livre.', 'error');
+                return;
+            }
+            
+            emprunterLivre(utilisateurId, livreId);
+            this.reset();
+        });
+
+
+        function chargerDonneesTest() {
+            
+            ajouterLivre("Le Petit Prince", "Antoine de Saint-Exupéry", 3);
+            ajouterLivre("1984", "George Orwell", 2);
+            ajouterLivre("L'Étranger", "Albert Camus", 1);
+            
+           
+            ajouterUtilisateur("Dupont", "Jean", "jean.dupont@email.com");
+            ajouterUtilisateur("Martin", "Marie", "marie.martin@email.com");
+            
+        
+            setTimeout(() => {
+                document.getElementById('message-livre').innerHTML = '';
+                document.getElementById('message-utilisateur').innerHTML = '';
+            }, 1000);
+        }
+
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            afficherLivres();
+            afficherUtilisateurs();
+            afficherEmprunts();
+            mettreAJourSelects();
+            mettreAJourStats();
+            
+            // Charger les données de test
+            chargerDonneesTest();
+        });
+    </script>
+</body>
+</html>
